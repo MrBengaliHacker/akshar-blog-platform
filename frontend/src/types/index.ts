@@ -148,3 +148,110 @@ export interface PublicProfileResponse {
   user: Omit<User, 'email'>;
   blogs: PublicProfileBlog[];
 }
+
+
+// ----- Dashboard analytics (from /analytics/me and /analytics/admin) -----
+
+export interface AnalyticsPeriod {
+  current: number;
+  previous: number;
+}
+
+export interface AnalyticsTopic {
+  slug: string;
+  name: string;
+  count: number;
+  views: number;
+}
+
+export interface AnalyticsPerson {
+  _id: string;
+  username: string;
+  firstName?: string;
+  lastName?: string;
+  avatar?: string;
+}
+
+export interface AnalyticsArticle {
+  _id: string;
+  slug: string;
+  title: string;
+  viewsCount: number;
+  likesCount: number;
+  commentsCount: number;
+  banner?: { url: string };
+  author?: AnalyticsPerson | null;
+}
+
+export interface AnalyticsComment {
+  _id: string;
+  content: string;
+  createdAt: string;
+  userId: AnalyticsPerson | null;
+  blogId: { title: string; slug: string } | null;
+}
+
+export interface AnalyticsWriter extends AnalyticsPerson {
+  blogsCount: number;
+  viewsCount: number;
+}
+
+export interface WriterAnalytics {
+  days: number;
+  viewsSince: string | null;
+  totals: {
+    articles: number;
+    drafts: number;
+    views: number;
+    likes: number;
+    comments: number;
+  };
+  periods: {
+    views: AnalyticsPeriod;
+    likes: AnalyticsPeriod;
+    comments: AnalyticsPeriod;
+    articles: AnalyticsPeriod;
+  };
+  series: {
+    dates: string[];
+    views: number[];
+    likes: number[];
+    comments: number[];
+    articles: number[];
+  };
+  topics: AnalyticsTopic[];
+  topArticles: AnalyticsArticle[];
+  recentComments: AnalyticsComment[];
+}
+
+export interface AdminAnalytics {
+  days: number;
+  viewsSince: string | null;
+  totals: {
+    users: number;
+    bannedUsers: number;
+    articles: number;
+    drafts: number;
+    views: number;
+    likes: number;
+    comments: number;
+  };
+  periods: {
+    users: AnalyticsPeriod;
+    articles: AnalyticsPeriod;
+    comments: AnalyticsPeriod;
+    likes: AnalyticsPeriod;
+    views: AnalyticsPeriod;
+  };
+  series: {
+    dates: string[];
+    users: number[];
+    articles: number[];
+    comments: number[];
+    likes: number[];
+    views: number[];
+  };
+  topics: AnalyticsTopic[];
+  topWriters: AnalyticsWriter[];
+  topArticles: AnalyticsArticle[];
+}

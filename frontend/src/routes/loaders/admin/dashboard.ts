@@ -1,53 +1,25 @@
-import { data, redirect } from 'react-router';
+import { data } from 'react-router';
+import { AxiosError } from 'axios';
 
 // Custom modules
 import { aksharApi } from '@/api';
 
 // Types
 import type { LoaderFunction } from 'react-router';
-import type { PaginatedResponse, Blog, Comment, User } from '@/types';
-import { AxiosError } from 'axios';
+import type { AdminAnalytics } from '@/types';
 
-export type DashboardData = {
-  blogsCount: number;
-  commentsCount: number;
-  usersCount: number;
-  blogs: Blog[];
-  comments: Comment[];
-  users: User[];
-};
+const RANGES = ['7', '30', '90'];
 
-const dashboardLoader: LoaderFunction = async () => {
-  const accessToken = localStorage.getItem('accessToken');
+// The numbers and graphs of the whole site (?days=7, 30 or 90)
+const dashboardLoader: LoaderFunction = async ({ request }) => {
+  const days = new URL(request.url).searchParams.get('days') ?? '30';
 
-  if (!accessToken) return redirect('/');
   try {
-    const blogsResponse = await aksharApi.get('/blogs', {
-      params: { limit: 5, includeDrafts: true },
+    const { data: analytics } = await aksharApi.get('/analytics/admin', {
+      params: { days: RANGES.includes(days) ? days : '30' },
     });
 
-    const commentsResponse = await aksharApi.get('/comments', {
-      headers: { Authorization: `Bearer ${accessToken}` },
-      params: { limit: 5 },
-    });
-
-    const usersResponse = await aksharApi.get('/users', {
-      headers: { Authorization: `Bearer ${accessToken}` },
-      params: { limit: 5 },
-    });
-
-    const paginatedBlogs = blogsResponse.data as PaginatedResponse<Blog, 'blogs'>;
-    const paginatedComments = commentsResponse.data as PaginatedResponse<Comment, 'comments'>;
-    const paginatedUsers = usersResponse.data as PaginatedResponse<User, 'users'>;
-
-    return {
-      blogsCount: paginatedBlogs.total,
-      commentsCount: paginatedComments.total,
-      usersCount: paginatedUsers.total,
-      blogs: paginatedBlogs.blogs,
-      comments: paginatedComments.comments,
-      users: paginatedUsers.users,
-    } as DashboardData;
+    return analytics as AdminAnalytics;
   } catch (err) {
     if (err instanceof AxiosError) {
       throw data(err.response?.data?.message || err.message, {

@@ -13,6 +13,7 @@ import allCommentLoader from "@/routes/loaders/admin/comments";
 import allUserLoader from "@/routes/loaders/admin/users";
 import authGuardLoader from "@/routes/loaders/user/authGuard";
 import myBlogsLoader from "@/routes/loaders/user/myBlogs";
+import myAnalyticsLoader from "@/routes/loaders/user/analytics";
 
 // Pages
 import { Login } from "@/pages/auth/Login";
@@ -35,6 +36,7 @@ import { About } from "@/pages/user/About";
 import { Contact } from "@/pages/user/Contact";
 import { NotFound } from "@/pages/error/NotFound";
 import { PageLoading } from "@/components/PageLoading";
+import { Overview } from "@/pages/user/Overview";
 
 // Actions
 import signupAction from "@/routes/actions/auth/signup";
@@ -114,6 +116,12 @@ const router = createBrowserRouter([
     children:[
       {
         index: true,
+        Component: Overview,
+        loader: myAnalyticsLoader,
+        handle: { breadcrumb: 'Dashboard' },
+      },
+      {
+        path: 'blogs',
         Component: MyBlogs,
         loader: myBlogsLoader,
         action: blogsAction,

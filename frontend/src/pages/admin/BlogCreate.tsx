@@ -37,7 +37,7 @@ export const BlogCreate = () => {
         },
       );
 
-      navigate(pathname.startsWith('/admin') ? '/admin/blogs' : '/dashboard');
+      navigate(pathname.startsWith('/admin') ? '/admin/blogs' : '/dashboard/blogs');
     } else {
       toast.error('Failed to Save Blog', {
         description: getErrorMessage(data.err),

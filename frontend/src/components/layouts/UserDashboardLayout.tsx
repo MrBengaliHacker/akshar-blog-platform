@@ -20,13 +20,18 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { TopAppBar } from '@/components/TopAppBar';
 
 // Assets
-import { FileTextIcon, PenLineIcon } from 'lucide-react';
+import { FileTextIcon, LayoutDashboardIcon, PenLineIcon } from 'lucide-react';
 
 // Constants
 const DASHBOARD_MENU = [
   {
-    label: 'My Blogs',
+    label: 'Dashboard',
     url: '/dashboard',
+    icon: LayoutDashboardIcon,
+  },
+  {
+    label: 'My Blogs',
+    url: '/dashboard/blogs',
     icon: FileTextIcon,
   },
   {

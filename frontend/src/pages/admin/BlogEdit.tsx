@@ -40,7 +40,7 @@ export const BlogEdit = () => {
         },
       );
 
-      navigate(pathname.startsWith('/admin') ? '/admin/blogs' : '/dashboard');
+      navigate(pathname.startsWith('/admin') ? '/admin/blogs' : '/dashboard/blogs');
     } else {
       toast.error('Failed to Update Blog', {
         description: getErrorMessage(data.err),
