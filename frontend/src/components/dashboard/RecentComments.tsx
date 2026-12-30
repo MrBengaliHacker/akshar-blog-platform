@@ -25,14 +25,16 @@ export const RecentComments = ({ comments }: { comments: AnalyticsComment[] }) =
           key={comment._id}
           className='flex gap-3'
         >
-          <Avatar
-            name={comment.userId ? getUsername(comment.userId) : 'Deleted User'}
-            src={comment.userId?.avatar || undefined}
-            size='36'
-            round
-          />
+          <div className='shrink-0'>
+            <Avatar
+              name={comment.userId ? getUsername(comment.userId) : 'Deleted User'}
+              src={comment.userId?.avatar || undefined}
+              size='36'
+              round
+            />
+          </div>
 
-          <div className='min-w-0'>
+          <div className='min-w-0 flex-1'>
             <p className='text-sm'>
               {comment.userId ? (
                 <Link
