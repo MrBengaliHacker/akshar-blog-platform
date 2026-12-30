@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
-import { useLoaderData, useNavigate, Link } from 'react-router';
+import { Link, useLoaderData, useNavigate } from 'react-router';
+import { motion, useScroll } from 'motion/react';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { toast } from 'sonner';
@@ -7,6 +8,7 @@ import { toast } from 'sonner';
 // Custom Modules
 import { getUsername, getReadingTime } from '@/lib/utils';
 import { getCategoryName, useCategories } from '@/hooks/useCategories';
+import { fadeUp, stagger } from '@/lib/motion';
 import { aksharApi } from '@/api';
 
 // Components
@@ -14,6 +16,7 @@ import { Page } from '@/components/Page';
 import Avatar from 'react-avatar';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
+import { BlogPreview } from '@/components/Home/BlogPreview';
 import { Button } from '@/components/ui/button';
 import { AspectRatio } from '@/components/ui/aspect-ratio';
 import {
@@ -38,7 +41,7 @@ import {
 import { FaFacebook, FaLinkedin, FaXTwitter } from 'react-icons/fa6';
 
 // Types
-import type { Blog } from '@/types';
+import type { BlogDetailLoaderData } from '@/routes/loaders/user/blogDetail';
 import type { DropdownMenuProps } from '@radix-ui/react-dropdown-menu';
 
 interface ShareDropdownProps extends DropdownMenuProps {
@@ -106,13 +109,13 @@ export const BlogDetail = () => {
   const navigate = useNavigate();
   const user = useUser();
 
-  const { blog, liked: initialLiked } = useLoaderData() as {
-    blog: Blog;
-    liked: boolean;
-  };
+  const { blog, liked: initialLiked, related } =
+    useLoaderData() as BlogDetailLoaderData;
 
-  const categories = useCategories();
-  const categoryName = getCategoryName(categories, blog.category);
+  const categoryName = getCategoryName(useCategories(), blog.category);
+
+  // The thin line at the top that shows how far you have read
+  const { scrollYProgress } = useScroll();
 
   const [liked, setLiked] = useState(initialLiked);
   const [likesCount, setLikesCount] = useState(blog.likesCount);
@@ -133,80 +136,69 @@ export const BlogDetail = () => {
 
     if (isLiking) return;
 
-    const accessToken = localStorage.getItem('accessToken');
+    setIsLiking(true);
+
     const prevLiked = liked;
     const prevCount = likesCount;
 
+    // Show the change at once, and go back if the server says no
     setLiked(!prevLiked);
     setLikesCount(prevLiked ? prevCount - 1 : prevCount + 1);
-    setIsLiking(true);
 
     try {
       if (prevLiked) {
-        await aksharApi.delete(`/likes/blog/${blog._id}`, {
-          headers: { Authorization: `Bearer ${accessToken}` },
-        });
+        await aksharApi.delete(`/likes/blog/${blog._id}`);
       } else {
-        await aksharApi.post(
-          `/likes/blog/${blog._id}`,
-          {},
-          { headers: { Authorization: `Bearer ${accessToken}` } },
-        );
+        await aksharApi.post(`/likes/blog/${blog._id}`);
       }
     } catch {
       setLiked(prevLiked);
       setLikesCount(prevCount);
-      toast.error('Something went wrong, please try again');
+      toast.error('Something went wrong');
     } finally {
       setIsLiking(false);
     }
-  }, [liked, likesCount, isLiking, user, blog._id]);
+  }, [user, isLiking, liked, likesCount, blog._id]);
+
+  const author = blog.author;
+  const authorName = author ? getUsername(author) : 'Deleted User';
 
   return (
     <Page>
-      <article className='relative container max-w-180 pt-6 pb-12'>
+      <motion.div
+        aria-hidden='true'
+        className='fixed inset-x-0 top-0 z-50 h-0.5 origin-left bg-linear-to-r from-[#7C3AED] to-[#60A5FA]'
+        style={{ scaleX: scrollYProgress }}
+      />
+
+      <article className='container max-w-180'>
         <Button
-          variant='outline'
-          size='icon'
-          className='sticky top-22 -ms-16'
+          variant='ghost'
+          size='sm'
+          className='mb-6 -ms-2 text-muted-foreground'
           onClick={() => navigate(-1)}
         >
           <ArrowLeftIcon />
+          Back
         </Button>
 
-        <h1 className='text-4xl leading-tight font-semibold -mt-10'>
-          {blog.title}
-        </h1>
-
-        <div className='flex items-center gap-3 my-8'>
-          <Link
-            to={`/profile/${blog.author._id}`}
-            viewTransition
-            className='flex items-center gap-3 hover:underline underline-offset-4'
-          >
-            <Avatar name={getUsername(blog.author)} email={blog.author.email} src={blog.author.avatar || undefined} size='32' round />
-            <span>{getUsername(blog.author)}</span>
-          </Link>
-
-          <Separator orientation='vertical' className='data-vertical:h-1 data-vertical:w-1 rounded-full' />
-
-          <div className='text-muted-foreground'>
-            {getReadingTime(editor?.getText() ?? '')} min read
+        {blog.status === 'draft' && (
+          <div className='mb-6 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-900 dark:text-amber-200'>
+            This is a draft. Only you and the admins can see it.
           </div>
+        )}
 
-          <Separator orientation='vertical' className='data-vertical:h-1 data-vertical:w-1 rounded-full' />
-
-          <div className='text-muted-foreground'>
-            {new Date(blog.publishedAt).toLocaleDateString('en-US', { dateStyle: 'medium' })}
-          </div>
-
+        <motion.header
+          initial='from'
+          animate='to'
+          variants={stagger}
+        >
           {categoryName && (
-            <>
-              <Separator orientation='vertical' className='data-vertical:h-1 data-vertical:w-1 rounded-full' />
-
+            <motion.div variants={fadeUp}>
               <Link
                 to={`/blogs?category=${blog.category ?? 'general'}`}
                 viewTransition
+                className='mb-4 inline-block'
               >
                 <Badge
                   variant='secondary'
@@ -215,25 +207,107 @@ export const BlogDetail = () => {
                   {categoryName}
                 </Badge>
               </Link>
-            </>
+            </motion.div>
           )}
-          
-        </div>
 
-        <Separator />
+          <motion.h1
+            className='text-4xl font-extrabold leading-[1.1] tracking-tight text-balance md:text-5xl'
+            variants={fadeUp}
+          >
+            {blog.title}
+          </motion.h1>
 
-        <div className='flex items-center gap-2 my-2'>
+          <motion.div
+            className='mt-6 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground'
+            variants={fadeUp}
+          >
+            {author ? (
+              <Link
+                to={`/profile/${author._id}`}
+                viewTransition
+                className='flex items-center gap-2 font-medium text-foreground underline-offset-4 hover:underline'
+              >
+                <Avatar
+                  name={authorName}
+                  src={author.avatar || undefined}
+                  size='32'
+                  round
+                />
+                {authorName}
+              </Link>
+            ) : (
+              <span className='font-medium italic'>{authorName}</span>
+            )}
+
+            <Separator
+              orientation='vertical'
+              className='data-vertical:h-1 data-vertical:w-1 rounded-full'
+            />
+
+            <span>{getReadingTime(editor?.getText() ?? '')} min read</span>
+
+            <Separator
+              orientation='vertical'
+              className='data-vertical:h-1 data-vertical:w-1 rounded-full'
+            />
+
+            <span>
+              {new Date(blog.publishedAt).toLocaleDateString('en-US', {
+                dateStyle: 'medium',
+              })}
+            </span>
+          </motion.div>
+        </motion.header>
+
+        <motion.figure
+          className='relative mt-8'
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, ease: 'easeOut', delay: 0.2 }}
+        >
+          <div
+            aria-hidden='true'
+            className='absolute -inset-4 -z-10 rounded-4xl bg-linear-to-br from-[#7C3AED] to-[#3B82F6] opacity-20 blur-2xl'
+          />
+
+          <AspectRatio
+            ratio={16 / 9}
+            className='overflow-hidden rounded-2xl ring-1 ring-border'
+          >
+            <img
+              src={blog.banner.url}
+              width={blog.banner.width}
+              height={blog.banner.height}
+              alt={blog.title}
+              className='size-full object-cover'
+            />
+          </AspectRatio>
+        </motion.figure>
+
+        <EditorContent
+          editor={editor}
+          className='mt-10 text-[1.0625rem] md:text-lg'
+        />
+
+        {/* Stays at the bottom of the screen while you read */}
+        <div className='sticky bottom-6 z-30 mt-10 flex w-fit items-center gap-1 rounded-full glass px-2 py-1 shadow-lg mx-auto'>
           <Button
             variant='ghost'
+            size='sm'
+            aria-label={liked ? 'Remove like' : 'Like'}
+            aria-pressed={liked}
             onClick={handleLikeToggle}
-            disabled={isLiking}
-            className={liked ? 'text-primary' : undefined}
           >
-            <ThumbsUpIcon className={liked ? 'fill-current' : undefined} />
+            <ThumbsUpIcon className={liked ? 'fill-current text-brand' : undefined} />
             {likesCount}
           </Button>
 
-          <Button variant='ghost' asChild>
+          <Button
+            variant='ghost'
+            size='sm'
+            aria-label='Go to comments'
+            asChild
+          >
             <a href='#comments'>
               <MessageSquareIcon />
               {blog.commentsCount}
@@ -241,35 +315,70 @@ export const BlogDetail = () => {
           </Button>
 
           <ShareDropdown blogTitle={blog.title}>
-            <Button variant='ghost' className='ms-auto'>
+            <Button
+              variant='ghost'
+              size='sm'
+              aria-label='Share'
+            >
               <ShareIcon />
               Share
             </Button>
           </ShareDropdown>
         </div>
 
-        <Separator />
-
-        <div className='my-8'>
-          <AspectRatio ratio={21 / 9} className='overflow-hidden rounded-xl bg-border'>
-            <img
-              src={blog.banner.url}
-              width={blog.banner.width}
-              height={blog.banner.height}
-              alt={`Banner of blog: ${blog.title}`}
-              className='w-full h-full object-cover'
+        {author && (
+          <div className='mt-10 flex items-center gap-4 rounded-2xl border bg-card p-5'>
+            <Avatar
+              name={authorName}
+              src={author.avatar || undefined}
+              size='48'
+              round
             />
-          </AspectRatio>
-        </div>
 
-        <EditorContent editor={editor} />
+            <div className='min-w-0 flex-1'>
+              <p className='text-sm text-muted-foreground'>Written by</p>
 
-        <Separator className='my-10' />
+              <p className='truncate font-semibold'>{authorName}</p>
+            </div>
 
-        <div id='comments'>
-          <CommentSection blogId={blog._id} commentsCount={blog.commentsCount} />
-        </div>
+            <Button
+              variant='outline'
+              asChild
+            >
+              <Link
+                to={`/profile/${author._id}`}
+                viewTransition
+              >
+                View profile
+              </Link>
+            </Button>
+          </div>
+        )}
+
+        <section
+          id='comments'
+          className='mt-12 scroll-mt-24'
+        >
+          <CommentSection
+            blogId={blog._id}
+            commentsCount={blog.commentsCount}
+          />
+        </section>
       </article>
+
+      {related.length > 0 && (
+        <section className='container mt-16'>
+          <h2 className='mb-6 text-2xl font-bold tracking-tight'>Keep reading</h2>
+
+          <ul className='grid gap-4 md:grid-cols-2 lg:grid-cols-3'>
+            {related.map((item) => (
+              <li key={item.slug}>
+                <BlogPreview blog={item} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </Page>
   );
 };
